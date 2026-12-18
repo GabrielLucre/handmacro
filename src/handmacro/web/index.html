@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>HandMacro</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23ededef%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>HandMacro</h1>
+    <div class="modes" role="group" aria-label="Modos">
+      <button type="button" class="mode" data-mode="gestures" aria-pressed="false"><span class="dot"></span>Gestos</button>
+      <button type="button" class="mode" data-mode="finger" aria-pressed="false"><span class="dot"></span>Dedo</button>
+      <button type="button" class="mode" data-mode="pointer" aria-pressed="false"><span class="dot"></span>Nariz</button>
+    </div>
+    <label class="switch" title="Detecta e mostra os gestos, mas não executa as ações">
+      <input type="checkbox" id="test-mode" role="switch"> Modo teste
+    </label>
+    <span class="fps" id="fps">–</span>
+  </header>
+
+  <main class="layout">
+    <section class="live" aria-label="Câmera ao vivo">
+      <div class="camera">
+        <img id="video" alt="Imagem da câmera com os pontos detectados">
+        <canvas id="overlay"></canvas>
+        <p class="camera-off" id="camera-off" hidden>Conectando à câmera…</p>
+      </div>
+      <div class="readouts" id="readouts"></div>
+      <h2 class="small-title">Últimos gestos</h2>
+      <ol class="events" id="events"><li class="muted">Nenhum gesto ainda.</li></ol>
+    </section>
+
+    <section class="side">
+      <div class="tablist" role="tablist" aria-label="Seções">
+        <button type="button" role="tab" id="tab-gestos" aria-selected="true">Gestos</button>
+        <button type="button" role="tab" id="tab-ajustes" aria-selected="false" tabindex="-1">Ajustes</button>
+        <button type="button" role="tab" id="tab-dedo" aria-selected="false" tabindex="-1">Dedo</button>
+        <button type="button" role="tab" id="tab-nariz" aria-selected="false" tabindex="-1">Nariz</button>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="tab-gestos" id="panel-gestos">
+        <div class="pad">
+          <form class="add" id="add-form">
+            <h2>Adicionar gesto</h2>
+            <div class="add-grid">
+              <label>Pose <select id="add-pose"></select></label>
+              <label>Movimento <select id="add-move"></select></label>
+              <label class="wide">Ação <select id="add-action"></select></label>
+              <label class="wide" id="add-custom-wrap" hidden>Comando
+                <input id="add-custom" placeholder="hypr: workspace 3  ·  sh: comando" autocomplete="off">
+              </label>
+            </div>
+            <p class="hint" id="add-hint"></p>
+            <button type="submit" class="primary">Adicionar</button>
+          </form>
+          <h2>Seus gestos</h2>
+          <ul class="bindings" id="bindings"></ul>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="tab-ajustes" id="panel-ajustes" hidden>
+        <div class="pad">
+          <div class="calib" id="calib-swipe"></div>
+          <div id="settings-gestures"></div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="tab-dedo" id="panel-dedo" hidden>
+        <div class="pad">
+          <div class="calib" id="calib-finger"></div>
+          <div id="settings-finger"></div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="tab-nariz" id="panel-nariz" hidden>
+        <div class="pad">
+          <div class="calib" id="calib-nose"></div>
+          <div id="settings-nose"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <p class="toast" id="toast" role="status" aria-live="polite"></p>
+</body>
+</html>

@@ -134,6 +134,7 @@ class GestureTracker:
         self.cooldown_until = 0.0
         self.last_swipe: tuple[float, str] | None = None
         self.trail: list[tuple[float, float]] = []  # palm path of the last fired swipe
+        self.along = 0.0  # current swipe travel in palms (for the panel's calibration)
 
     def _has_swipe(self, pose, any_swipe) -> bool:
         return any_swipe or any(f"{pose}_swipe_{d}" in self.bindings for d in OPPOSITE)
@@ -174,6 +175,8 @@ class GestureTracker:
             while self.samples and t - self.samples[0][0] > self.cfg["swipe_window"]:
                 self.samples.popleft()
 
+        if not self.armed or t < self.cooldown_until:
+            self.along = 0.0
         if t < self.cooldown_until:
             return None
         event = event or (self._swipe(t, pos, any_swipe) if self.armed else None) or self._hold(t)
@@ -205,6 +208,7 @@ class GestureTracker:
             "down": (y - min(ys), abs(x - xs[ys.index(min(ys))])),
         }
         direction, (along, across) = max(moves.items(), key=lambda kv: kv[1][0])
+        self.along = along / unit
         if along < self.cfg["swipe_distance"] * unit or along < 1.5 * across:
             return None
         # Bringing the hand back after a swipe looks like a swipe the other way.

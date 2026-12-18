@@ -16,10 +16,11 @@ import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions
 from mediapipe.tasks.python import vision
 
-from . import hands, hypr, nose
+from . import cheatsheet, config, hands, hypr, nose
 from .finger import FingerMouse
 from .pointer import AnchoredPointer
 from .vmouse import VirtualMouse
+from .web import Panel
 
 log = logging.getLogger(__name__)
 
@@ -159,6 +160,8 @@ class Daemon:
         self.two_palms_cooldown = 0.0
         self.finger_label = None
         self.last_processed = 0.0
+        self.panel = Panel(self, cfg["web"]["port"]) if cfg["web"]["enabled"] else None
+        self.fps = 0.0
         g = cfg["gestures"]
         if g["standby_on_start"] and not self.modes:
             self.modes.add("gestures")
@@ -244,8 +247,30 @@ class Daemon:
                     self.pending.append(cmd)
                 conn.sendall(b"ok")
 
+    def command(self, cmd: str) -> None:
+        """Queue a command for the main loop (safe from other threads)."""
+        with self.pending_lock:
+            self.pending.append(cmd)
+
+    def reload_config(self) -> None:
+        """Apply the config file again without closing the camera (used by the panel)."""
+        enabled = self.dwell.enabled
+        self.cfg = config.load()
+        self.dwell = nose.Dwell(self.cfg["pointer"]["dwell"])
+        self.dwell.enabled = enabled
+        self.expressions = nose.Expressions(self.cfg["pointer"]["expression"], self.cfg["pointer"]["expressions"])
+        self.trackers = {}
+        if self.camera:
+            self._build_pointers()
+        log.info("configuração recarregada")
+
     def _handle(self, cmd: str) -> None:
         match cmd.split():
+            case ["reload"]:
+                self.reload_config()
+            case ["test", state]:
+                self.dry_run = state == "on"
+                self.overlay.send(flash="modo teste: gestos não executam ações" if self.dry_run else "modo teste desligado")
             case ["toggle", mode] if mode in MODE_NAMES:
                 self.toggle(mode)
             case ["off"]:
@@ -288,14 +313,17 @@ class Daemon:
         cam = self.cfg["camera"]
         self.aspect = cam["height"] / cam["width"]
         self.trackers = {}
-        bounds = hypr.desktop_bounds()
+        self._build_pointers()
+        self.t0 = time.monotonic()
+        log.info("câmera aberta")
+
+    def _build_pointers(self):
+        bounds = self.bounds = hypr.desktop_bounds()
         p = self.cfg["pointer"]
         self.head = AnchoredPointer(p["gain_x"] * (-1 if p["invert_x"] else 1),
                                     -p["gain_y"] * (-1 if p["invert_y"] else 1),  # pitch up -> cursor up
                                     p["min_cutoff"], p["beta"], p["deadzone_px"], bounds)
         self.finger = FingerMouse(self.cfg["finger"], bounds)
-        self.t0 = time.monotonic()
-        log.info("câmera aberta")
 
     def _close(self):
         self.camera.close()
@@ -309,6 +337,8 @@ class Daemon:
 
     def run(self):
         threading.Thread(target=self._serve, daemon=True).start()
+        if self.panel:
+            self.panel.start()
         seq = 0
         fps, fps_t, fps_n = 0.0, time.monotonic(), 0
         try:
@@ -318,9 +348,10 @@ class Daemon:
                 for cmd in cmds:
                     self._handle(cmd)
 
-                if self.modes and not self.camera:
+                watching = bool(self.panel and self.panel.telemetry.viewers)  # panel open: keep the camera on
+                if (self.modes or watching) and not self.camera:
                     self._open()
-                elif not self.modes and self.camera:
+                elif not (self.modes or watching) and self.camera:
                     self._close()
                 if not self.camera:
                     time.sleep(0.1)
@@ -332,7 +363,7 @@ class Daemon:
                     continue
                 seq = new_seq
                 t = time.monotonic()
-                if self.modes == {"gestures"} and self.paused:
+                if self.modes == {"gestures"} and self.paused and not watching:
                     # standby: only waiting for the two-palms gesture, so look a few times a second
                     if t - self.last_processed < 1 / self.cfg["gestures"]["standby_fps"]:
                         time.sleep(0.01)
@@ -342,9 +373,10 @@ class Daemon:
                 image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 h, w = frame.shape[:2]
 
-                use_hand = bool(self.modes & {"gestures", "finger"})
+                use_hand = bool(self.modes & {"gestures", "finger"}) or watching
+                use_face = "pointer" in self.modes or watching
                 hand_res = self.hand_model.detect_for_video(image, ts) if use_hand else None
-                face_res = self.face_model.detect_for_video(image, ts) if "pointer" in self.modes else None
+                face_res = self.face_model.detect_for_video(image, ts) if use_face else None
                 seen = self._hands(hand_res)
                 if "gestures" in self.modes:
                     self._gestures(t, seen)
@@ -358,6 +390,9 @@ class Daemon:
                 fps_n += 1
                 if t - fps_t >= 1.0:
                     fps, fps_t, fps_n = fps_n / (t - fps_t), t, 0
+                    self.fps = fps
+                if watching:
+                    self._publish(frame, seen, face_res)
                 if self.preview:
                     self._draw_preview(frame, seen, face_res, fps)
         finally:
@@ -365,6 +400,8 @@ class Daemon:
                 self._close()
             self.overlay.close()
             self.mouse.close()
+            if self.panel:
+                self.panel.stop()
             SOCKET_PATH.unlink(missing_ok=True)
 
     def _hands(self, res) -> list[Hand]:
@@ -434,6 +471,9 @@ class Daemon:
                 "trail": [[round(x, 4), round(y, 4)] for x, y in trail],
                 "swipe": "_swipe_" in event,
             })
+        if self.panel:
+            self.panel.telemetry.event(event=event, label=hands.event_label(event), action=action,
+                                       action_label=cheatsheet.describe_action(action), test=self.dry_run)
         self.run_action(action, event)
 
     def _finger(self, t, seen: list[Hand]):
@@ -476,6 +516,34 @@ class Daemon:
         if res.face_blendshapes:
             for name in self.expressions.update(t, res.face_blendshapes[0]):
                 self.run_action(self.cfg["pointer"]["expressions"][name], name)
+
+    def _publish(self, frame, seen: list[Hand], face_res):
+        """Per-frame state for the control panel."""
+        hand_rows = []
+        for h in seen:
+            tracker = self.trackers.get(h.label)
+            hand_rows.append({
+                "label": h.label, "pose": h.pose, "pose_label": hands.POSE_LABELS.get(h.pose, "?") if h.pose else "?",
+                "pts": [[round(p.x, 4), round(p.y, 4)] for p in h.image], "palm": round(h.palm, 4),
+                "center": [round(h.center[0], 4), round(h.center[1], 4)],
+                "armed": tracker.armed if tracker else None,
+                "along": round(tracker.along, 2) if tracker else 0.0,
+            })
+        face = None
+        if face_res and face_res.face_landmarks and face_res.facial_transformation_matrixes:
+            n = face_res.face_landmarks[0][nose.NOSE_TIP]
+            yaw, pitch = nose.head_angles(face_res.facial_transformation_matrixes[0])
+            face = {"nose": [round(n.x, 4), round(n.y, 4)], "yaw": round(yaw, 2), "pitch": round(pitch, 2)}
+        try:
+            cursor = hypr.cursor_pos()
+        except OSError:
+            cursor = None
+        self.panel.telemetry.publish({
+            "fps": round(self.fps, 1), "modes": sorted(self.modes), "paused": self.paused, "dry_run": self.dry_run,
+            "aspect": self.aspect, "hands": hand_rows, "face": face, "cursor": cursor, "bounds": self.bounds,
+            "finger": self.finger.mode if "finger" in self.modes else None,
+            "swipe_distance": self.cfg["gestures"]["swipe_distance"],
+        }, frame)
 
     def _send_live(self, seen: list[Hand], face_res):
         live = {"aspect": self.aspect, "modes": sorted(self.modes), "paused": self.paused,

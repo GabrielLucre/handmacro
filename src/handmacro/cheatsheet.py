@@ -49,6 +49,7 @@ SHORTCUTS = (
     ("SUPER ALT C", "centralizar cursor"),
     ("SUPER ALT D", "pausar clique por permanência"),
     ("SUPER ALT K", "esta lista de gestos"),
+    ("SUPER ALT O", "painel: calibrar, ajustar e editar gestos"),
 )
 
 

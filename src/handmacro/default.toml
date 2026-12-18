@@ -101,3 +101,8 @@ natural_scroll = false
 [live]
 # Miniatura no canto inferior direito com os pontos que a câmera está vendo (SUPER ALT P).
 enabled = true
+
+[web]
+# Painel de controle no navegador (SUPER ALT O): calibração, ajustes ao vivo e editor de gestos.
+enabled = true
+port = 7878

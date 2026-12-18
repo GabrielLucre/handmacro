@@ -1,6 +1,8 @@
 import argparse
 import logging
+import shutil
 import socket
+import subprocess
 import sys
 
 from . import config
@@ -32,6 +34,20 @@ def ctl(command: str) -> int:
     return 0
 
 
+def open_panel() -> int:
+    from .web import URL_FILE
+
+    if not URL_FILE.exists():
+        print("painel indisponível: o handmacro está rodando? (systemctl --user start handmacro)", file=sys.stderr)
+        return 1
+    url = URL_FILE.read_text().strip()
+    # App window (no tabs/address bar) when the Omarchy launcher is there, else the default browser.
+    launcher = shutil.which("omarchy-launch-webapp")
+    subprocess.Popen([launcher, url] if launcher else ["xdg-open", url], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="handmacro", description="Gestos de mão e ponteiro pelo nariz para o Hyprland")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -47,12 +63,16 @@ def main() -> int:
     gl = sub.add_parser("gestures", help="lista os gestos e o que cada um faz (menu de busca)")
     gl.add_argument("--print", action="store_true", help="só imprime no terminal")
 
+    sub.add_parser("panel", help="abre o painel de controle (calibração, ajustes e editor de gestos)")
+
     c = sub.add_parser("ctl", help="controla o daemon em execução")
     c.add_argument("command", choices=CTL_COMMANDS)
 
     args = parser.parse_args()
     if args.cmd == "ctl":
         return ctl(args.command)
+    if args.cmd == "panel":
+        return open_panel()
     if args.cmd == "gestures":
         from . import cheatsheet
 
