@@ -1,0 +1,13 @@
+[Unit]
+Description=HandMacro - gestos de mão e ponteiro pelo nariz
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# Starts idle (camera off); turn modes on with the Hyprland keybinds / `handmacro ctl`.
+ExecStart=%h/Projects/handmacro/.venv/bin/handmacro run
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,103 @@
+# Configuração padrão do HandMacro.
+# Não edite este arquivo: sobrescreva só o que quiser em ~/.config/handmacro/config.toml
+# (as seções são mescladas; uma ação "" desliga um binding padrão).
+
+[camera]
+device = 0            # /dev/video0
+width = 1280          # resolução maior ajuda quando a mão está longe (reclinado)
+height = 720
+fps = 30
+mirror = true         # imagem espelhada: "esquerda" é a SUA esquerda
+
+[gestures]
+min_confidence = 0.6
+cooldown = 0.4        # segundos entre dois gestos da mesma mão
+return_block = 0.8    # ignora o swipe na direção oposta logo após um swipe (o "voltar a mão")
+swipe_distance = 1.2  # deslocamento mínimo do swipe, em palmas (igual perto ou longe da câmera)
+swipe_window = 0.6    # tempo máximo para completar o swipe (s)
+hold_time = 0.8       # tempo segurando a pose parada para disparar <pose>_hold (s)
+hold_times = {}       # tempo próprio por gesto, ex.: { fist_hold = 1.5 }
+repeat = []           # holds que repetem enquanto segura, ex.: ["thumbs_up_hold"]
+repeat_interval = 0.35
+descriptions = {}     # nome próprio de uma ação na lista do SUPER ALT K, ex.: { c_shape_hold = "abrir Claude" }
+notify = true         # mostra o desenho do gesto na tela quando dispara
+# Duas mãos abertas para a câmera ("pare"), seguradas por two_palms_hold s: pausa/retoma os gestos.
+# Pausado, a câmera continua ligada em baixa taxa (standby_fps) só esperando esse gesto.
+two_palms = true
+two_palms_hold = 0.5
+standby_fps = 6
+standby_on_start = false  # true = ao iniciar a sessão já fica esperando as duas mãos (luz da câmera acesa)
+
+# Poses:   open_palm  four  three  peace  point  gun  rock  fist  thumbs_up  thumbs_down  pinch  c_shape
+#          (gun = indicador + polegar esticados; pinch = "coxinha", todas as pontas juntas; c_shape = letra C)
+# Eventos: <pose>_swipe_left | _swipe_right | _swipe_up | _swipe_down | <pose>_hold
+#          gun_fire (tiro: polegar desce estando em "arma")
+#          grab_swipe_left | grab_swipe_right (uma mão em coxinha + a outra faz swipe)
+# Ações:
+#   "hypr: <dispatcher> <args>"   -> hyprctl dispatch (ex.: "hypr: workspace 3")
+#   "sh: <comando>"               -> qualquer comando de shell
+#   click | right_click | double_click | middle_click | scroll_up | scroll_down
+#   toggle_dwell | center_cursor | toggle_pointer | toggle_gestures | toggle_finger
+[gestures.bindings]
+# swipe com dois dedos juntos (ou três), como o touchpad: "empurra" a tela
+peace_swipe_left = "hypr: workspace r+1"
+peace_swipe_right = "hypr: workspace r-1"
+three_swipe_left = "hypr: workspace r+1"
+three_swipe_right = "hypr: workspace r-1"
+# tiro: clica onde o cursor estiver (combina com o ponteiro pelo nariz)
+gun_fire = "click"
+# coxinha em uma mão + swipe com a outra: leva a janela ativa para o workspace ao lado (e vai junto)
+grab_swipe_left = "hypr: movetoworkspace r+1"
+grab_swipe_right = "hypr: movetoworkspace r-1"
+# letra C segurada: abre o Claude Code num terminal
+c_shape_hold = "sh: uwsm-app -- xdg-terminal-exec --dir=$HOME -e claude"
+# mais ideias:
+# open_palm_swipe_up = "hypr: fullscreen 0"
+# fist_hold = "hypr: killactive"
+# thumbs_up_hold = "sh: omarchy-swayosd-client --output-volume raise"
+# thumbs_down_hold = "sh: omarchy-swayosd-client --output-volume lower"
+# rock_hold = "sh: omarchy-swayosd-client --playerctl play-pause"
+
+[pointer]
+# Mapeamento direto, sem aceleração: a mesma posição da cabeça sempre leva ao mesmo ponto da tela.
+# Ganho em pixels por grau de giro da cabeça. Maior = menos giro para cruzar a tela.
+gain_x = 45
+gain_y = 40
+invert_x = false
+invert_y = false
+# Filtro One Euro: min_cutoff menor = mais estável (e mais atraso); beta maior = menos atraso rápido.
+min_cutoff = 0.8
+beta = 0.15
+deadzone_px = 2       # ignora tremidas menores que isso
+
+[pointer.dwell]
+enabled = true        # estado inicial do clique por permanência
+time = 1.0            # segundos parado para clicar
+radius = 25           # "parado" = dentro deste raio (px)
+rearm_distance = 60   # depois do clique, precisa sair deste raio para clicar de novo
+
+[pointer.expression]
+threshold = 0.5       # intensidade da expressão (0–1)
+hold = 0.35           # segundos segurando a expressão
+
+# Expressões: jaw_open (abrir a boca)  smile  brows_up (sobrancelhas)  pucker (biquinho)
+# Mesmas ações dos gestos.
+[pointer.expressions]
+jaw_open = "toggle_dwell"
+# brows_up = "right_click"
+# pucker = "center_cursor"
+
+[finger]
+# Mouse pelo dedo (SUPER ALT M): aponte com o indicador (outros dedos fechados) para mover,
+# como encostar no touchpad; qualquer outra pose "levanta o dedo" e o cursor fica parado.
+gain = 500            # pixels por comprimento de palma movido (independe da distância da câmera)
+min_cutoff = 1.0
+beta = 2.0
+deadzone_px = 2
+thumb_click = true    # mexer o polegar (abrir ou fechar) enquanto aponta = clique
+scroll_speed = 6      # dois dedos (indicador + médio) movendo para cima/baixo rolam a página
+natural_scroll = false
+
+[live]
+# Miniatura no canto inferior direito com os pontos que a câmera está vendo (SUPER ALT P).
+enabled = true

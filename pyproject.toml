@@ -1,0 +1,21 @@
+[project]
+name = "handmacro"
+version = "0.1.0"
+description = "Controle o Hyprland com gestos de mão e o nariz pela webcam"
+readme = "README.md"
+authors = [
+    { name = "GabrielLucre", email = "gabriellucreg@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "evdev>=2.0.0",
+    "mediapipe>=1.4.0",
+    "opencv-python>=5.1.0.95",
+]
+
+[project.scripts]
+handmacro = "handmacro.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
